@@ -1,0 +1,22 @@
+// Power BI semantic model for the gold star schema. Reference only: not executed in this repo's tests.
+// Relationships (all many-to-one, single direction, from the fact table to each dimension):
+//   fact_sales[customer_id] -> dim_customer[customer_id]
+//   fact_sales[product_id]  -> dim_product[product_id]
+//   fact_sales[date_key]    -> dim_date[date_key]        (mark dim_date as the date table, using [date])
+
+Revenue = CALCULATE ( SUM ( fact_sales[revenue] ), fact_sales[counts_as_revenue] = TRUE () )
+
+Orders = CALCULATE ( DISTINCTCOUNT ( fact_sales[order_id] ), fact_sales[counts_as_revenue] = TRUE () )
+
+Units = CALCULATE ( SUM ( fact_sales[quantity] ), fact_sales[counts_as_revenue] = TRUE () )
+
+Average Order Value = DIVIDE ( [Revenue], [Orders] )
+
+Cancelled Revenue = CALCULATE ( SUM ( fact_sales[revenue] ), fact_sales[counts_as_revenue] = FALSE () )
+
+Revenue Share of Region =
+    DIVIDE ( [Revenue], CALCULATE ( [Revenue], ALL ( dim_customer[region] ) ) )
+
+Revenue vs Previous Day =
+    VAR Prev = CALCULATE ( [Revenue], DATEADD ( dim_date[date], -1, DAY ) )
+    RETURN [Revenue] - Prev

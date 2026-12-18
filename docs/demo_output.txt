@@ -1,0 +1,39 @@
+Reference data: 800 customers, 60 products. Three raw batches arrive (text, with defects):
+  day 1: 3,996 lines | day 2: 2,271 lines (new orders, status changes, 40 duplicates) | day 3: 2,271 lines (day 2 delivered AGAIN)
+  injected defects: 20 lines of EACH kind per day (null_customer, negative_quantity, bad_timestamp, invalid_status)
+
+== 1. Bronze -> silver, batch by batch
+  batch                  bronze rows  rejected  inserted  updated   no-op   silver Delta version
+  day 1                        3,996        80     3,916        0       0   v0
+  day 2                        2,271        80     1,568      583       0   v1
+  day 3 (re-delivery)          2,271        80         0        0   2,151   v1
+  silver: 5,484 current order lines, 2,779 orders, unique (order_id, line_no): True
+
+== 2. Quarantine: rejected rows keep their raw values and a reason
+  reject_reason
+  bad_timestamp        60
+  invalid_status       60
+  negative_quantity    60
+  null_customer        60
+  total 240 rejects over 3 batches (the 80 bad lines of the day-2 file are quarantined again when it is re-delivered on day 3)
+
+== 3. Delta history of the silver table (what Databricks shows with DESCRIBE HISTORY)
+  v1  MERGE  inserted=1568 updated=583
+  v0  WRITE  inserted=- updated=-
+
+== 4. Time travel: silver as it was before day 2's merge vs now
+  version 0: 3,916 lines    version 1: 5,484 lines    (current v1)
+  lines whose status changed in the day-2 merge: 461;   transitions: created->cancelled: 17, created->delivered: 28, created->shipped: 8, delivered->cancelled: 31, delivered->shipped: 39
+
+== 5. Gold star schema
+  fact_sales=5,484 rows   agg_daily_revenue=120 rows   revenue (non-cancelled)=2,631,295.22
+  rebuilding gold gives identical totals: True
+  independent pandas calculation straight from the raw files: 2,631,295.22   match: True
+
+== 6. The report query behind the Power BI / SSRS pages (revenue by region and category, from gold)
+         region category  orders    revenue
+  North America     home     480 310,165.35
+  North America    books     460 223,173.59
+  North America     toys     384 202,952.26
+         Europe     home     312 184,320.21
+  North America   garden     400 175,007.04

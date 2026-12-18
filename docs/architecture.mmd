@@ -1,0 +1,8 @@
+flowchart LR
+  RAW["Raw batches<br/>day 1, day 2, day 3 re-delivery"] --> BR[("Bronze (Delta)<br/>append-only, raw text,<br/>_batch_id, _ingested_at")]
+  BR --> VAL{"validate()<br/>types, nulls, ranges, status"}
+  VAL -->|"bad rows + reason"| REJ[("Silver rejects (Delta)")]
+  VAL -->|"good rows"| MRG["Delta MERGE on order_id, line_no<br/>update only if updated_at is newer"]
+  MRG --> SIL[("Silver sales (Delta)<br/>checkpoint JSON for batches")]
+  SIL --> GOLD[("Gold (Delta)<br/>dim_customer, dim_product, dim_date,<br/>fact_sales, agg_daily_revenue")]
+  GOLD --> BI["Power BI / SSRS<br/>see reporting/"]

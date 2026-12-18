@@ -1,0 +1,5 @@
+deltalake==1.7.0
+numpy==2.5.3
+pandas==3.0.5
+pyarrow==26.0.1
+pytest==9.1.1
